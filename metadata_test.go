@@ -262,3 +262,25 @@ func TestDeleteMetadataError(t *testing.T) {
 		t.Error("error is nil")
 	}
 }
+
+func TestMetadataPathTraversal(t *testing.T) {
+	httpmock.Activate()
+	defer httpmock.DeactivateAndReset()
+
+	p := initialisePowerDNSTestClient()
+	ctx := context.Background()
+
+	t.Run("Get", func(t *testing.T) {
+		_, err := p.Metadata.Get(ctx, "example.com", "..")
+		assertInvalidPathSegmentWithoutRequest(t, err)
+	})
+
+	t.Run("Set", func(t *testing.T) {
+		_, err := p.Metadata.Set(ctx, "example.com", "..", []string{"x"})
+		assertInvalidPathSegmentWithoutRequest(t, err)
+	})
+
+	t.Run("Delete", func(t *testing.T) {
+		assertInvalidPathSegmentWithoutRequest(t, p.Metadata.Delete(ctx, "example.com", ".."))
+	})
+}

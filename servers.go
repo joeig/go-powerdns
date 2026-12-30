@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"path"
 )
 
 // ServersService handles communication with the servers related methods of the Client API
@@ -29,7 +28,7 @@ type CacheFlushResult struct {
 
 // List retrieves a list of Servers
 func (s *ServersService) List(ctx context.Context) ([]Server, error) {
-	req, err := s.client.newRequest(ctx, http.MethodGet, "servers", nil, nil)
+	req, err := s.client.newRequest(ctx, http.MethodGet, []string{"servers"}, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +40,7 @@ func (s *ServersService) List(ctx context.Context) ([]Server, error) {
 
 // Get returns a certain Server
 func (s *ServersService) Get(ctx context.Context, vHost string) (*Server, error) {
-	req, err := s.client.newRequest(ctx, http.MethodGet, path.Join("servers", vHost), nil, nil)
+	req, err := s.client.newRequest(ctx, http.MethodGet, []string{"servers", vHost}, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +54,7 @@ func (s *ServersService) Get(ctx context.Context, vHost string) (*Server, error)
 func (s *ServersService) CacheFlush(ctx context.Context, vHost string, domain string) (*CacheFlushResult, error) {
 	query := url.Values{}
 	query.Add("domain", makeDomainCanonical(domain))
-	req, err := s.client.newRequest(ctx, http.MethodPut, path.Join("servers", vHost, "cache", "flush"), &query, nil)
+	req, err := s.client.newRequest(ctx, http.MethodPut, []string{"servers", vHost, "cache", "flush"}, &query, nil)
 	if err != nil {
 		return nil, err
 	}

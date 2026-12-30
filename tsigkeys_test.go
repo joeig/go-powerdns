@@ -290,3 +290,22 @@ func TestDeleteTSIGKey(t *testing.T) {
 		}
 	})
 }
+
+func TestTSIGKeysPathTraversal(t *testing.T) {
+	httpmock.Activate()
+	defer httpmock.DeactivateAndReset()
+
+	p := initialisePowerDNSTestClient()
+	ctx := context.Background()
+
+	for _, id := range []string{"..", "../x"} {
+		t.Run("Get "+id, func(t *testing.T) {
+			_, err := p.TSIGKeys.Get(ctx, id)
+			assertInvalidPathSegmentWithoutRequest(t, err)
+		})
+
+		t.Run("Delete "+id, func(t *testing.T) {
+			assertInvalidPathSegmentWithoutRequest(t, p.TSIGKeys.Delete(ctx, id))
+		})
+	}
+}
