@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"path"
 	"strconv"
 )
 
@@ -49,7 +48,7 @@ func (s *SearchService) Data(ctx context.Context, query string, max int, objectT
 		q.Add("object_type", string(objectType))
 	}
 
-	req, err := s.client.newRequest(ctx, http.MethodGet, path.Join("servers", s.client.VHost, "search-data"), &q, nil)
+	req, err := s.client.newRequest(ctx, http.MethodGet, []string{"servers", s.client.VHost, "search-data"}, &q, nil)
 	if err != nil {
 		return nil, err
 	}

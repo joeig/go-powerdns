@@ -718,3 +718,17 @@ func TestRectifyError(t *testing.T) {
 		t.Error("error is nil")
 	}
 }
+
+func TestZonesPathTraversal(t *testing.T) {
+	httpmock.Activate()
+	defer httpmock.DeactivateAndReset()
+
+	p := initialisePowerDNSTestClient()
+	ctx := context.Background()
+
+	for _, domain := range []string{"", ".", "../../x"} {
+		t.Run(fmt.Sprintf("Delete %q", domain), func(t *testing.T) {
+			assertInvalidPathSegmentWithoutRequest(t, p.Zones.Delete(ctx, domain))
+		})
+	}
+}

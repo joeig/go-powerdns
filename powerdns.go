@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -128,6 +129,19 @@ func generateAPIURL(baseURL, pathFragment string, query *url.Values) (*url.URL, 
 	return newURL, nil
 }
 
+// ErrInvalidPathSegment is returned when a value used as a URL path segment is empty, a dot segment or contains a path separator.
+var ErrInvalidPathSegment = errors.New("invalid path segment")
+
+func buildPath(segments ...string) (string, error) {
+	for _, segment := range segments {
+		if segment == "" || segment == "." || segment == ".." || strings.ContainsAny(segment, "/\\") {
+			return "", fmt.Errorf("%w: %q", ErrInvalidPathSegment, segment)
+		}
+	}
+
+	return strings.Join(segments, "/"), nil
+}
+
 func trimDomain(domain string) string {
 	return strings.TrimSuffix(domain, ".")
 }
@@ -136,7 +150,12 @@ func makeDomainCanonical(domain string) string {
 	return fmt.Sprintf("%s.", trimDomain(domain))
 }
 
-func (p *Client) newRequest(ctx context.Context, method string, pathFragment string, query *url.Values, body interface{}) (*http.Request, error) {
+func (p *Client) newRequest(ctx context.Context, method string, pathSegments []string, query *url.Values, body interface{}) (*http.Request, error) {
+	pathFragment, err := buildPath(pathSegments...)
+	if err != nil {
+		return nil, err
+	}
+
 	var buf io.ReadWriter
 	if body != nil {
 		buf = new(bytes.Buffer)

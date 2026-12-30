@@ -165,14 +165,14 @@ func TestNew(t *testing.T) {
 func TestNewRequest(t *testing.T) {
 	t.Run("TestValidRequest", func(t *testing.T) {
 		p := initialisePowerDNSTestClient()
-		if _, err := p.newRequest(context.Background(), http.MethodGet, "servers", nil, nil); err != nil {
+		if _, err := p.newRequest(context.Background(), http.MethodGet, []string{"servers"}, nil, nil); err != nil {
 			t.Error("error is not nil")
 		}
 	})
 
 	t.Run("TestUserAgentHeader", func(t *testing.T) {
 		p := initialisePowerDNSTestClient()
-		req, _ := p.newRequest(context.Background(), http.MethodGet, "servers", nil, nil)
+		req, _ := p.newRequest(context.Background(), http.MethodGet, []string{"servers"}, nil, nil)
 		if req.Header.Get("User-Agent") != "go-powerdns" {
 			t.Error("Unexpected user agent header")
 		}
@@ -180,7 +180,7 @@ func TestNewRequest(t *testing.T) {
 
 	t.Run("TestContentTypeHeaderWithoutBody", func(t *testing.T) {
 		p := initialisePowerDNSTestClient()
-		req, _ := p.newRequest(context.Background(), http.MethodGet, "servers", nil, nil)
+		req, _ := p.newRequest(context.Background(), http.MethodGet, []string{"servers"}, nil, nil)
 		if req.Header.Get("Content-Type") != "" {
 			t.Error("Unexpected content type header")
 		}
@@ -191,7 +191,7 @@ func TestNewRequest(t *testing.T) {
 
 	t.Run("TestContentTypeHeaderWithBody", func(t *testing.T) {
 		p := initialisePowerDNSTestClient()
-		req, _ := p.newRequest(context.Background(), http.MethodGet, "servers", nil, "test-body")
+		req, _ := p.newRequest(context.Background(), http.MethodGet, []string{"servers"}, nil, "test-body")
 		if req.Header.Get("Content-Type") != "application/json" {
 			t.Error("Unexpected content type header")
 		}
@@ -202,7 +202,7 @@ func TestNewRequest(t *testing.T) {
 
 	t.Run("TestAPIKeyHeader", func(t *testing.T) {
 		p := New(testBaseURL, testVHost, WithAPIKey("test-key"))
-		req, _ := p.newRequest(context.Background(), http.MethodGet, "servers", nil, nil)
+		req, _ := p.newRequest(context.Background(), http.MethodGet, []string{"servers"}, nil, nil)
 		if req.Header.Get("X-API-Key") != "test-key" {
 			t.Error("Unexpected API key header")
 		}
@@ -210,7 +210,7 @@ func TestNewRequest(t *testing.T) {
 
 	t.Run("TestCustomHeaders", func(t *testing.T) {
 		p := New(testBaseURL, testVHost, WithHeaders(map[string]string{"X-Test-Header": "test-header"}))
-		req, _ := p.newRequest(context.Background(), http.MethodGet, "servers", nil, nil)
+		req, _ := p.newRequest(context.Background(), http.MethodGet, []string{"servers"}, nil, nil)
 		if req.Header.Get("X-Test-Header") != "test-header" {
 			t.Error("Unexpected API key header")
 		}
@@ -218,9 +218,16 @@ func TestNewRequest(t *testing.T) {
 
 	t.Run("TestInvalidMethod", func(t *testing.T) {
 		p := New(testBaseURL, testVHost, WithHeaders(map[string]string{"X-Test-Header": "test-header"}))
-		_, err := p.newRequest(context.Background(), " ", "servers", nil, nil)
+		_, err := p.newRequest(context.Background(), " ", []string{"servers"}, nil, nil)
 		if err == nil {
 			t.Error("err expected")
+		}
+	})
+	t.Run("TestInvalidPathSegment", func(t *testing.T) {
+		p := initialisePowerDNSTestClient()
+		_, err := p.newRequest(context.Background(), http.MethodGet, []string{"servers", ".."}, nil, nil)
+		if !errors.Is(err, ErrInvalidPathSegment) {
+			t.Errorf("expected ErrInvalidPathSegment, got %v", err)
 		}
 	})
 }
@@ -232,21 +239,21 @@ func TestDo(t *testing.T) {
 
 	t.Run("TestStringErrorResponse", func(t *testing.T) {
 		p := initialisePowerDNSTestClient()
-		req, _ := p.newRequest(context.Background(), http.MethodGet, "servers/doesnt-exist", nil, nil)
+		req, _ := p.newRequest(context.Background(), http.MethodGet, []string{"servers", "doesnt-exist"}, nil, nil)
 		if _, err := p.do(req, nil); err == nil {
 			t.Error("err is nil")
 		}
 	})
 	t.Run("Test401Handling", func(t *testing.T) {
 		p := New(testBaseURL, testVHost)
-		req, _ := p.newRequest(context.Background(), http.MethodGet, "servers/localhost", nil, nil)
+		req, _ := p.newRequest(context.Background(), http.MethodGet, []string{"servers", "localhost"}, nil, nil)
 		if _, err := p.do(req, nil); err.Error() != "Unauthorized" {
 			t.Error("401 response does not result into an error with correct message.")
 		}
 	})
 	t.Run("TestErrorHandling", func(t *testing.T) {
 		p := initialisePowerDNSTestClient()
-		req, _ := p.newRequest(context.Background(), http.MethodGet, "servers/doesnt-exist", nil, nil)
+		req, _ := p.newRequest(context.Background(), http.MethodGet, []string{"servers", "doesnt-exist"}, nil, nil)
 		_, err := p.do(req, nil)
 		wantResultBeforePowerDNSAuth49 := "Not Found"
 		wantResultFromPowerDNSAuth49 := "Method Not Allowed"
@@ -256,7 +263,7 @@ func TestDo(t *testing.T) {
 	})
 	t.Run("TestJSONErrorHandling", func(t *testing.T) {
 		p := initialisePowerDNSTestClient()
-		req, _ := p.newRequest(context.Background(), http.MethodGet, "server", nil, nil)
+		req, _ := p.newRequest(context.Background(), http.MethodGet, []string{"server"}, nil, nil)
 		_, err := p.do(req, nil)
 		wantResultBeforePowerDNSAuth49 := "Not Found"
 		wantResultFromPowerDNSAuth49 := "Method Not Allowed"
@@ -347,5 +354,50 @@ func TestMakeDomainCanonical(t *testing.T) {
 				t.Error("makeDomainCanonical returned an invalid value")
 			}
 		})
+	}
+}
+
+func TestBuildPath(t *testing.T) {
+	testCases := []struct {
+		segments []string
+		wantPath string
+		wantErr  bool
+	}{
+		{[]string{"servers", "localhost", "zones", "example.com."}, "servers/localhost/zones/example.com.", false},
+		{[]string{"servers", "localhost", "zones", "..."}, "servers/localhost/zones/...", false},
+		{[]string{"servers", ""}, "", true},
+		{[]string{"servers", "."}, "", true},
+		{[]string{"servers", ".."}, "", true},
+		{[]string{"servers", "a/b"}, "", true},
+		{[]string{"servers", "a\\b"}, "", true},
+		{[]string{"servers", "../../x."}, "", true},
+	}
+
+	for i, tc := range testCases {
+		t.Run(fmt.Sprintf("TestCase%d", i), func(t *testing.T) {
+			gotPath, err := buildPath(tc.segments...)
+			if tc.wantErr {
+				if !errors.Is(err, ErrInvalidPathSegment) {
+					t.Errorf("expected ErrInvalidPathSegment, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Errorf("unexpected error: %v", err)
+			}
+			if gotPath != tc.wantPath {
+				t.Errorf("got %q, want %q", gotPath, tc.wantPath)
+			}
+		})
+	}
+}
+
+func assertInvalidPathSegmentWithoutRequest(t *testing.T, err error) {
+	t.Helper()
+	if !errors.Is(err, ErrInvalidPathSegment) {
+		t.Errorf("expected ErrInvalidPathSegment, got %v", err)
+	}
+	if calls := httpmock.GetTotalCallCount(); calls != 0 {
+		t.Errorf("expected no HTTP calls, got %d", calls)
 	}
 }

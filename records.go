@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"path"
 )
 
 // RecordsService handles communication with the records related methods of the Client API
@@ -217,7 +216,7 @@ func (r *RecordsService) Get(ctx context.Context, domain, name string, recordTyp
 		query.Add("rrset_type", string(*recordType))
 	}
 
-	req, err := r.client.newRequest(ctx, http.MethodGet, path.Join("servers", r.client.VHost, "zones", makeDomainCanonical(domain)), query, nil)
+	req, err := r.client.newRequest(ctx, http.MethodGet, []string{"servers", r.client.VHost, "zones", makeDomainCanonical(domain)}, query, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +258,7 @@ func (r *RecordsService) prepareRRSet(rrSet *RRset) *RRsets {
 }
 
 func (r *RecordsService) patchRRSet(ctx context.Context, domain string, rrSets *RRsets) error {
-	req, err := r.client.newRequest(ctx, http.MethodPatch, path.Join("servers", r.client.VHost, "zones", makeDomainCanonical(domain)), nil, &rrSets)
+	req, err := r.client.newRequest(ctx, http.MethodPatch, []string{"servers", r.client.VHost, "zones", makeDomainCanonical(domain)}, nil, &rrSets)
 	if err != nil {
 		return err
 	}
